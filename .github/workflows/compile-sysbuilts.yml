@@ -2,18 +2,18 @@ name: Sysbuilts Compilation Station (musl + mimalloc)
 
 on:
   schedule:
-    # Run weekly on Sunday at midnight UTC to verify build integrity
-    - cron: '0 0 * * 0'
+    # Run daily at midnight UTC to check for new upstream musl and mimalloc tags
+    - cron: '0 0 * * *'
   workflow_dispatch:
     inputs:
       musl_tag:
-        description: 'musl libc git tag (default: v1.2.5)'
+        description: 'Specific musl libc git tag (e.g., v1.2.6; leave empty for latest)'
         required: false
-        default: 'v1.2.5'
+        default: ''
       mimalloc_tag:
-        description: 'mimalloc git tag (default: v2.1.9)'
+        description: 'Specific mimalloc git tag (e.g., v3.7.2; leave empty for latest)'
         required: false
-        default: 'v2.1.9'
+        default: ''
       force:
         description: 'Force rebuild even if release tag already exists'
         required: false
@@ -44,12 +44,28 @@ jobs:
           INPUT_MIMALLOC: ${{ inputs.mimalloc_tag }}
           FORCE_BUILD: ${{ inputs.force }}
         run: |
-          # Pinned default release versions to ensure reproducible provenance
-          DEFAULT_MUSL_TAG="v1.2.5"
-          DEFAULT_MIMALLOC_TAG="v2.1.9"
+          if [ -n "$INPUT_MUSL" ]; then
+            MUSL_VER="$INPUT_MUSL"
+            echo "Using manually specified musl tag: $MUSL_VER"
+          else
+            echo "Checking latest tag on upstream kraj/musl repository..."
+            MUSL_VER=$(git ls-remote --tags --refs https://github.com/kraj/musl.git | awk -F'/' '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+            echo "Latest upstream musl tag detected: $MUSL_VER"
+          fi
 
-          MUSL_VER="${INPUT_MUSL:-$DEFAULT_MUSL_TAG}"
-          MIMALLOC_VER="${INPUT_MIMALLOC:-$DEFAULT_MIMALLOC_TAG}"
+          if [ -n "$INPUT_MIMALLOC" ]; then
+            MIMALLOC_VER="$INPUT_MIMALLOC"
+            echo "Using manually specified mimalloc tag: $MIMALLOC_VER"
+          else
+            echo "Checking latest tag on upstream microsoft/mimalloc repository..."
+            MIMALLOC_VER=$(git ls-remote --tags --refs https://github.com/microsoft/mimalloc.git | awk -F'/' '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+            echo "Latest upstream mimalloc tag detected: $MIMALLOC_VER"
+          fi
+
+          if [ -z "$MUSL_VER" ] || [ -z "$MIMALLOC_VER" ]; then
+            echo "Error: Failed to resolve upstream tag(s) (musl='$MUSL_VER', mimalloc='$MIMALLOC_VER')." >&2
+            exit 1
+          fi
 
           RELEASE_TAG="sysbuilts-${MUSL_VER}-${MIMALLOC_VER}"
           echo "Selected musl:     $MUSL_VER"

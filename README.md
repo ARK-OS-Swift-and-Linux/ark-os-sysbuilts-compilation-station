@@ -11,9 +11,9 @@ It produces a standalone, reproducible target sysroot for `x86_64-unknown-linux-
 ## Architecture and Automation
 
 ### 1. Upstream Source Tracking
-- **musl libc:** Tracks upstream `v1.*` releases (default: `v1.2.5`).
-- **mimalloc:** Tracks upstream `v2.*` releases (default: `v2.1.9`).
-- **Triggering:** Runs on a weekly schedule, on push to `main`/`master`, or manually via `workflow_dispatch`.
+- **musl libc:** Automatically tracks the latest upstream `v*.*.*` release tag from `kraj/musl` (with optional manual override via `workflow_dispatch`).
+- **mimalloc:** Automatically tracks the latest upstream `v*.*.*` release tag from `microsoft/mimalloc` (with optional manual override via `workflow_dispatch`).
+- **Triggering:** Runs on a daily schedule (`0 0 * * *`), on workflow changes pushed to `main`/`master`, or manually via `workflow_dispatch`.
 
 ### 2. Build Pipeline
 The workflow in `.github/workflows/compile-sysbuilts.yml`:
